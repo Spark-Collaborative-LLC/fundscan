@@ -23,7 +23,7 @@ With it, a nonprofit can answer questions such as:
 The result is a ranked list of foundations with the evidence beside each
 one, so a board or a grant writer can decide where to spend their time.
 
-## The record it scans
+## Scanning IRS Form 990-FF 
 
 Every private foundation in the United States files IRS Form 990-PF each
 year. The form lists each grant the foundation paid: the recipient, the
@@ -37,18 +37,15 @@ fundscan reads three public sources:
 - the filings themselves, as XML, from the GivingTuesday public mirror of
   IRS e-file data.
 
-It needs no account, no subscription and no API key.
-
 ## The logic it uses
 
-1. It takes every private foundation in the states you name, within the
+1. It takes every private foundation in the state(s) you name, within the
    asset range you set.
 2. It reads every grant those foundations paid in the tax years you choose.
-   Pledges for future years are kept out.
 3. It checks each filing against its own declared grant total. A filing
    whose grants do not add up is flagged.
-4. It tests each grant against your signals. A signal is a named list of
-   keywords, such as THEATRE or OPERATING, matched against the recipient's
+4. It tests each grant it finds against your signals. A signal is a named list of
+   keywords, such as THEATRE, CONSERVATION, or OPERATIONS, matched against the recipient's
    name, the grant purpose, or both. Each signal also has a list of terms
    that cancel a match.
 5. It sorts matching grants into your categories. A category says which
@@ -58,16 +55,13 @@ It needs no account, no subscription and no API key.
 6. It ranks foundations by their weighted signal hits, using the weights
    you set, and reports each foundation's grant count and median grant.
 
-Nothing about a research question is written into the code. The question
-lives in one profile file, so a new question means a new profile.
-
 ## How it works
 
 1. **Profile.** Each research question is a YAML file: geography,
    foundation asset range, tax years, keyword signals with include and
    exclude lists, the categories that count as findings, and ranking
    weights. A new question means a new profile, never a code change.
-2. **Approval gate.** The scan refuses to run until you set
+2. **Approval gate.** The scan requires you to set
    `approved: true` in the profile. A dry run first prints the question
    back in plain English so you can check it.
 3. **Fetch** (`irs.py`, needs internet). It lists every private foundation
