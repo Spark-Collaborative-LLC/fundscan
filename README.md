@@ -23,7 +23,7 @@ With it, a nonprofit can answer questions such as:
 The result is a ranked list of foundations with the evidence beside each
 one, so a board or a grant writer can decide where to spend their time.
 
-## Scanning IRS Form 990-FF 
+## Scanning IRS Form 990-PF 
 
 Every private foundation in the United States files IRS Form 990-PF each
 year. The form lists each grant the foundation paid: the recipient, the
