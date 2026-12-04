@@ -1,0 +1,249 @@
+# =====================================================================
+#  FUNDER SEARCH PROFILE
+# =====================================================================
+#
+#  Fill this out, save it under a new name in this folder, then tell
+#  Claude:  "run the funder scan on profiles/<your-file>.yaml"
+#
+#  Every line starting with # is a note to you and is ignored by the
+#  script. Anything you leave blank is either skipped or defaulted --
+#  the script will tell you which before it runs.
+#
+#  Fields marked [REQUIRED] must be filled in or the scan will refuse
+#  to start.
+# =====================================================================
+
+
+# ---------------------------------------------------------------------
+#  0. SIGN-OFF          <-- the scan will NOT run until this says true
+# ---------------------------------------------------------------------
+#  This block exists so that neither you nor Claude can start a scan on a
+#  half-specified question. Fill out everything below, read the preflight:
+#
+#      python3 -m fundscan.scan --dry-run profiles/<this-file>.yaml
+#
+#  which prints exactly what will be searched and what will be ignored,
+#  in plain English, without touching any data. When it says what you
+#  meant, set approved: true and run it for real.
+#
+#  If you ask Claude to run a scan on an unapproved profile, the script
+#  refuses and tells Claude to walk you through the preflight first.
+
+sign_off:
+  approved: false
+  approved_by: ""
+  approved_date: ""
+
+
+# ---------------------------------------------------------------------
+#  1. THE QUESTION
+# ---------------------------------------------------------------------
+
+profile_name: ""
+# [REQUIRED] Short label, no spaces. Used to name the output folder.
+# Example: church-operating-support-midsouth
+
+research_question: ""
+# [REQUIRED] One sentence, plain English. What are you actually trying
+# to find out? This is printed at the top of every report so the results
+# can never drift away from the question that produced them.
+# Example: "Which foundations in Oklahoma and Arkansas fund Black
+#           churches for general operating support rather than capital
+#           projects?"
+
+prepared_by: ""
+prepared_date: ""
+
+
+# ---------------------------------------------------------------------
+#  2. WHO IS ASKING
+# ---------------------------------------------------------------------
+#  Used to size the results to you. A foundation whose smallest grant is
+#  $250,000 is not a realistic match for a $15,000 ask, and the scan will
+#  rank it accordingly.
+
+applicant:
+  organization: ""
+  # The legal applicant -- whoever holds the 501(c)(3).
+
+  project: ""
+  # The program the money would actually fund.
+
+  ask_low: 0
+  ask_high: 0
+  # The realistic range of a single ask, in dollars. Example: 10000 / 50000
+
+
+# ---------------------------------------------------------------------
+#  3. WHERE TO LOOK
+# ---------------------------------------------------------------------
+#  Funder geography and recipient geography are deliberately separate.
+#  You may want national funders giving into Tulsa, or Tulsa funders
+#  giving anywhere. Set them independently.
+
+geography:
+  funder_states: []
+  # [REQUIRED] Two-letter states whose foundations you want to scan.
+  # Example: ["OK"]  or  ["OK", "AR", "KS", "MO", "TX"]
+
+  recipient_cities: []
+  # Cities that count as "local" for a grantee. Leave empty to treat
+  # every recipient as local (i.e. you don't care where the money lands).
+  # Example: ["TULSA", "BROKEN ARROW", "SAND SPRINGS", "OWASSO"]
+
+  recipient_states: []
+  # Optional additional filter on grantee state.
+
+
+# ---------------------------------------------------------------------
+#  4. WHICH FUNDERS TO INCLUDE
+# ---------------------------------------------------------------------
+
+funders:
+  assets_min: 1000000
+  assets_max: 100000000
+  # Asset range in dollars. Below ~$1M a foundation rarely gives enough
+  # to matter; above ~$100M you are usually competing nationally.
+
+  filing_years: []
+  # [REQUIRED] Tax years to examine. Example: [2021, 2022, 2023]
+  # NOTE: IRS filings become public 12-24 months late. Asking for a year
+  # that isn't published yet returns nothing -- the scan will warn you
+  # rather than silently reporting an empty result.
+
+  candidates_file: ""
+  # Optional. Path to a CSV of foundations you have already identified,
+  # with columns: ein,name,assets,city,state
+  # Leave blank to discover foundations automatically from the state list.
+
+  exclude:
+    # Foundations to skip, and why. The reason is printed in the report
+    # so a reader knows what was left out and on what grounds.
+    # Format:  "EIN": "reason"
+    # Example:
+    #   "736020858": "Community foundation, not a family foundation"
+
+
+# ---------------------------------------------------------------------
+#  5. WHAT YOU ARE LOOKING FOR
+# ---------------------------------------------------------------------
+#  A "signal" is one yes/no test applied to every single grant.
+#  Define as many as you need. They are the vocabulary of your search.
+#
+#    match_on   recipient | purpose | both
+#               "recipient" tests the grantee's NAME.
+#               "purpose"   tests what the money was FOR.
+#               Keeping these separate is what lets you tell
+#               "gave to a church" apart from "gave to a church FOR
+#               publishing" -- usually the whole point of the search.
+#
+#    include    Any one term matching makes it a hit.
+#               Put * at the end of a word for a prefix match:
+#               "minist*" catches ministry, ministries, minister.
+#
+#    exclude    Any one term matching cancels the hit.
+#               THIS IS YOUR FALSE-POSITIVE GUARD, and it matters more
+#               than you'd think. A search for faith + scholarly work
+#               will otherwise return "St. Jude Children's Research
+#               Hospital" (matches "St" and "research") and the "Billy
+#               Graham Library" (matches "library"). Both are noise.
+#               Add terms here as you discover them.
+#
+#    note       Why this signal exists. Printed in the report.
+
+signals:
+  - name: ""
+    match_on: "recipient"
+    include: []
+    exclude: []
+    note: ""
+
+  # - name: "FAITH"
+  #   match_on: "recipient"
+  #   include: ["church", "minist*", "congregation", "parish", "synagogue",
+  #             "temple", "mosque", "diocese", "presbyterian", "methodist",
+  #             "baptist", "lutheran", "episcopal", "catholic", "unitarian"]
+  #   exclude: ["st. jude", "billy graham library"]
+  #   note: "Is the grantee a faith-affiliated institution?"
+  #
+  # - name: "OPERATING"
+  #   match_on: "purpose"
+  #   include: ["general operat*", "unrestricted", "operating support",
+  #             "general support", "annual fund", "overhead"]
+  #   exclude: []
+  #   note: "Was this unrestricted money rather than project-restricted?"
+  #
+  # - name: "CAPITAL"
+  #   match_on: "purpose"
+  #   include: ["capital campaign", "building fund", "roof", "renovation",
+  #             "construction", "hvac", "parking lot"]
+  #   exclude: []
+  #   note: "Bricks and mortar. Usually what you want to EXCLUDE."
+
+
+# ---------------------------------------------------------------------
+#  6. WHAT COUNTS AS A FINDING
+# ---------------------------------------------------------------------
+#  A category combines signals into the thing you actually want to find.
+#  Every grant is tested against every category.
+
+categories:
+  - name: ""
+    requires: []
+    # Signal names that must ALL be present.
+
+    forbids: []
+    # Signal names that must ALL be absent.
+
+    local_only: false
+    # true = the grantee must be in geography.recipient_cities
+
+    description: ""
+    # Plain English. Printed in the report as the definition of this
+    # category, so a board member can judge whether they agree with it.
+
+  # - name: "CHURCH_OPERATING"
+  #   requires: ["FAITH", "OPERATING"]
+  #   forbids: ["CAPITAL"]
+  #   local_only: false
+  #   description: "Faith-affiliated organizations receiving unrestricted
+  #                 or general operating support, excluding capital projects."
+
+
+# ---------------------------------------------------------------------
+#  7. RANKING
+# ---------------------------------------------------------------------
+
+ranking:
+  grant_ceiling: 0
+  # Ignore grants above this amount when judging whether a funder
+  # operates at your scale. 0 = no ceiling.
+  # Example: 100000
+
+  require_recent: false
+  # true  = a signal only counts toward a funder's score if it appears
+  #         in that funder's MOST RECENT filing year.
+  #         Use this when you need to know a funder is still active in
+  #         a subject, rather than that it once was.
+  # false = any year counts.
+
+  weights: {}
+  # Points per signal, used to rank foundations. Signals not listed
+  # score 1. Example:
+  #   FAITH: 3
+  #   OPERATING: 5
+  #   CAPITAL: 0
+
+
+# ---------------------------------------------------------------------
+#  8. OUTPUT
+# ---------------------------------------------------------------------
+
+output:
+  top_n: 25
+  # How many foundations to profile in detail in the summary report.
+
+  min_grants_to_rank: 3
+  # A foundation with only one or two matching grants is not a pattern.
+  # Below this count it still appears in the data, but is flagged as
+  # too thin to draw a conclusion from. Set to 1 to disable.

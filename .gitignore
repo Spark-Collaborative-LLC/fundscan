@@ -1,0 +1,21 @@
+# Research profiles are private. Only the blank template and the sample
+# are tracked; every other profile stays on your machine.
+profiles/*.yaml
+!profiles/TEMPLATE.yaml
+!profiles/sample.yaml
+profiles/*.expected.json
+
+# Foundation lists built for a specific profile
+*candidates*.csv
+
+# Downloaded IRS data and scan results
+cache/
+out/
+
+# Python and system files
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+*.bak-*

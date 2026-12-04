@@ -1,0 +1,129 @@
+# Sample fundscan profile.
+#
+# A made-up question for a made-up organization, to show what a filled-in
+# profile looks like. Copy it under a new name, change every section to
+# fit your own question, and read the preflight before approving it:
+#
+#     python3 -m fundscan.scan --dry-run profiles/your-profile.yaml
+#
+# profiles/TEMPLATE.yaml explains every field in full.
+
+sign_off:
+  approved: false          # set to true only after reading the preflight
+  approved_by: ""
+  approved_date: ""
+
+profile_name: "sample-youth-theatre"
+
+research_question: >
+  Which Kansas private foundations have paid grants to youth theatre and
+  arts education programs in the Wichita area, at a scale that fits a
+  small community theatre?
+
+prepared_by: "Your name"
+prepared_date: "2026-01-15"
+
+applicant:
+  organization: "Riverbend Youth Theatre"
+  project: "Season productions and a summer acting camp"
+  ask_low: 2500
+  ask_high: 25000
+
+geography:
+  funder_states: ["KS"]            # where the foundations are based
+  recipient_cities:                # what counts as a LOCAL grant
+    - "WICHITA"
+    - "DERBY"
+    - "ANDOVER"
+    - "HAYSVILLE"
+  recipient_states: []
+
+funders:
+  assets_min: 250000
+  assets_max: 100000000000
+  filing_years: [2022, 2023, 2024]
+  candidates_file: ""              # blank = every private foundation in funder_states
+  exclude: {}
+
+signals:
+  - name: "THEATRE"
+    match_on: "both"               # recipient name and grant purpose
+    include: ["theatre*", "theater*", "playhouse", "repertory",
+              "shakespeare", "drama", "musical theatre"]
+    exclude: ["movie theat*", "cinema", "home theater"]
+    note: "The grantee is a theatre company or the grant paid for a production."
+
+  - name: "PEER"
+    match_on: "recipient"
+    include: ["wichita community theatre", "music theatre wichita",
+              "wichita children's theatre"]
+    exclude: []
+    note: "Organizations like the applicant. Their funders are the likeliest funders."
+
+  - name: "ARTS"
+    match_on: "both"
+    include: ["arts", "theatre*", "theater*", "dance", "symphony",
+              "orchestra", "choir", "music", "performing arts"]
+    exclude: ["martial arts", "liberal arts", "state of the art"]
+    note: "Any arts grant. The widest circle."
+
+  - name: "EDUCATION"
+    match_on: "purpose"
+    include: ["arts education", "education", "youth", "student*", "camp",
+              "workshop*", "outreach", "classes"]
+    exclude: ["scholarship*", "tuition"]
+    note: "Education and outreach. Tuition scholarships are excluded."
+
+  - name: "OPERATING"
+    match_on: "purpose"
+    include: ["general operat*", "unrestricted", "operating support",
+              "general support"]
+    exclude: []
+    note: "Unrestricted money."
+
+  - name: "CAPITAL"
+    match_on: "purpose"
+    include: ["capital campaign", "building fund", "renovation",
+              "construction", "endowment"]
+    exclude: []
+    note: "Buildings and endowment. Present so categories can forbid it."
+
+categories:
+  - name: "PEER_FUNDED"
+    requires: ["PEER"]
+    forbids: []
+    local_only: false
+    description: "Grants to organizations like the applicant."
+
+  - name: "LOCAL_THEATRE"
+    requires: ["THEATRE"]
+    forbids: ["CAPITAL"]
+    local_only: true
+    description: "Any non-capital theatre grant in the Wichita area."
+
+  - name: "LOCAL_THEATRE_OPERATING"
+    requires: ["THEATRE", "OPERATING"]
+    forbids: ["CAPITAL"]
+    local_only: true
+    description: "Unrestricted support to Wichita-area theatre."
+
+  - name: "LOCAL_ARTS_EDUCATION"
+    requires: ["ARTS", "EDUCATION"]
+    forbids: ["CAPITAL"]
+    local_only: true
+    description: "Arts education and outreach in the Wichita area."
+
+ranking:
+  grant_ceiling: 100000
+  require_recent: false
+  weights:
+    THEATRE: 4
+    PEER: 3
+    OPERATING: 2
+    EDUCATION: 1
+    ARTS: 1
+    CAPITAL: 0
+
+output:
+  top_n: 25
+  min_grants_to_rank: 3
