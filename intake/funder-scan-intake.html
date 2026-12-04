@@ -1,3 +1,8 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Funder Scan Intake</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -197,7 +202,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 1
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
-
+</head>
+<body>
 <header class="top">
   <div class="page">
     <span class="lockup" aria-label="earthseed technology">
@@ -983,15 +989,28 @@ if (typeof module !== "undefined") module.exports = FS;
     } catch (e) { fallback(); }
   });
 
-  // Download, when this view allows it
+  // Download. Inside the Claude app the page uses that app's save feature;
+  // in any ordinary browser it saves the file the standard way.
   var downloads = null;
+  $("save").hidden = false;
   if (window.claude && claude.use) {
-    claude.use("downloads").then(function (d) { downloads = d; if (d) $("save").hidden = false; }).catch(function () {});
+    claude.use("downloads").then(function (d) { downloads = d; }).catch(function () {});
+  }
+  function browserSave(filename, text) {
+    var url = URL.createObjectURL(new Blob([text], { type: "text/yaml" }));
+    var link = document.createElement("a");
+    link.href = url; link.download = filename;
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
   $("save").addEventListener("click", function () {
-    if (!downloads) return;
     var p = FS.build(answers());
     var st = $("file-status");
+    if (!downloads) {
+      browserSave(p.profile_name + ".yaml", $("yaml").textContent);
+      st.textContent = "Saved as " + p.profile_name + ".yaml. Look in your Downloads folder.";
+      return;
+    }
     downloads.save({ filename: p.profile_name + ".txt", data: new Blob([$("yaml").textContent], { type: "text/plain" }) })
       .then(function () { st.textContent = "Saved as " + p.profile_name + ".txt."; })
       .catch(function (e) {
@@ -1022,3 +1041,5 @@ if (typeof module !== "undefined") module.exports = FS;
   renderSummary(answers());
 })();
 </script>
+</body>
+</html>

@@ -143,16 +143,18 @@ from plain questions. Use it when the person with the research question is
 not the person who will run the software, or to get a first draft of a
 profile without editing YAML by hand.
 
-1. Open `intake/funder-scan-intake.html` in a web browser.
+1. Open `intake/funder-scan-intake.html` in a web browser. It is a single
+   self-contained file, so you can also upload it to any web host and send
+   people the link.
 2. Answer the questions: who is asking, the fields of work a funder should
    have paid for, the kind of support you need, organizations like yours,
    the cities that count as local, and the states whose foundations to
    scan. "Fill in an example" shows a completed form.
-3. The page builds the profile as you type and shows it under "Check that
-   this asks the right question". Read it.
-4. Click "Copy the text" and paste it into a new file in `profiles/`,
-   named after the profile and ending in `.yaml`, for example
-   `profiles/our-youth-programs.yaml`.
+3. Click "Make my search file". The page shows the search in plain words
+   under "Check that this asks the right question". Read it.
+4. Click "Download the file" and move the downloaded `.yaml` file into
+   `profiles/`. Or click "Copy the text" and paste it into a new file
+   there, named after the profile and ending in `.yaml`.
 5. Continue with "Run" below.
 
 **Where your answers go.** The page itself sends nothing; your answers
@@ -164,11 +166,10 @@ organization's name, contact name, email address and everything else you
 typed. If you are running fundscan yourself, save the file in `profiles/`
 and send it to no one.
 
-**The two buttons.** "Copy the text" works in any browser. A second
-button, "Download the file", shows up only when the form is opened inside
-the Claude app, which provides the download feature it relies on. In an
-ordinary browser that button stays hidden, and copying is the way to get
-the profile out.
+**What it needs.** Any current web browser. The page loads its two fonts
+from Google Fonts and falls back to the browser's own fonts when offline.
+Opened inside the Claude app, the download button uses that app's save
+prompt and saves a `.txt` file; rename it to end in `.yaml`.
 
 **Adapting the form.** It ships with one metro area's city list and
 Earthseed's wording. To make it yours, edit the `TULSA_METRO` city list,
