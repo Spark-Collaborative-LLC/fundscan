@@ -92,6 +92,22 @@ cd fundscan
 python3 -m pip install -r requirements.txt
 ```
 
+## Files you provide and files it creates
+
+**You provide** (none of these are tracked by git):
+
+| File | Required | What it is |
+|---|---|---|
+| `profiles/<name>.yaml` | Yes | Your research question. Copy `profiles/sample.yaml`, fill in `profiles/TEMPLATE.yaml`, or generate one with the intake form in `intake/`. |
+| A candidates CSV | No | A fixed list of foundations to scan, with columns `ein`, `name`, `assets`, `city`, `state`. Name it in the profile's `candidates_file`. Leave that blank to scan every private foundation in your states. |
+
+**The software creates:**
+
+| Folder | Created by | Contents |
+|---|---|---|
+| `cache/` | The fetch step | The IRS foundation list for each state, the filing index for each year, and one XML file per filing. A full state can run to thousands of files. Keep it: it is what lets the scan run offline. |
+| `out/<profile_name>/` | The scan step | `report.txt`, `category_hits.csv`, `foundations.csv`, `grants_local.csv`, `grants_all.csv`, `top_recipients.csv`, `data_quality.csv`, `run_summary.json`. Each scan overwrites the folder for that profile, so copy it first if you want to compare runs. |
+
 ## Configure: write a profile
 
 A profile is one YAML file in `profiles/`. It holds the whole question.
@@ -101,7 +117,9 @@ cp profiles/sample.yaml profiles/my-question.yaml
 ```
 
 `profiles/sample.yaml` is a filled-in example. `profiles/TEMPLATE.yaml` is
-the blank form, with a note explaining every field.
+the blank form, with a note explaining every field. If you would like to
+answer plain questions instead of editing YAML, use the intake form
+described below.
 
 Your own profiles are ignored by git (see `.gitignore`), so your research
 questions stay on your machine.
@@ -117,6 +135,48 @@ questions stay on your machine.
 | `categories` | What counts as a finding: the signals a grant must have (`requires`), must not have (`forbids`), and whether the recipient must be local. |
 | `ranking` | The weight each signal carries when foundations are ranked. |
 | `output` | How many foundations to list, and the fewest grants a foundation needs to be ranked. |
+
+## The intake form
+
+`intake/funder-scan-intake.html` is a one-page form that writes a profile
+from plain questions. Use it when the person with the research question is
+not the person who will run the software, or to get a first draft of a
+profile without editing YAML by hand.
+
+1. Open `intake/funder-scan-intake.html` in a web browser.
+2. Answer the questions: who is asking, the fields of work a funder should
+   have paid for, the kind of support you need, organizations like yours,
+   the cities that count as local, and the states whose foundations to
+   scan. "Fill in an example" shows a completed form.
+3. The page builds the profile as you type and shows it under "Check that
+   this asks the right question". Read it.
+4. Click "Copy the text" and paste it into a new file in `profiles/`,
+   named after the profile and ending in `.yaml`, for example
+   `profiles/our-youth-programs.yaml`.
+5. Continue with "Run" below.
+
+**Where your answers go.** The page itself sends nothing; your answers
+stay in your browser until you copy them. The form was built as the intake
+for Earthseed Technology, the consultancy that wrote fundscan, and its
+on-screen text asks you to send the finished file to Earthseed so they can
+run the scan for you. If you do that, the file you send contains your
+organization's name, contact name, email address and everything else you
+typed. If you are running fundscan yourself, save the file in `profiles/`
+and send it to no one.
+
+**The two buttons.** "Copy the text" works in any browser. A second
+button, "Download the file", shows up only when the form is opened inside
+the Claude app, which provides the download feature it relies on. In an
+ordinary browser that button stays hidden, and copying is the way to get
+the profile out.
+
+**Adapting the form.** It ships with one metro area's city list and
+Earthseed's wording. To make it yours, edit the `TULSA_METRO` city list,
+the text in the page header, intro and footer, and the `SECTORS`,
+`POPULATIONS` and `MONEY` lists (each entry is a label plus the keywords
+that become a signal). `intake/gen.js` holds the same profile generator as
+a standalone JavaScript module for testing or for use from Node; if you
+change the keyword lists in the HTML file, make the same change there.
 
 ## Run
 
@@ -187,10 +247,35 @@ python3 -m fundscan.verify
 This runs the unit tests and audits the most recent scan output. Run it
 after any change to the code.
 
-`setup/` holds an optional Claude Code hook that runs the tests before a
-task can be marked complete. Copy `setup/settings.json` to
-`.claude/settings.json` and `setup/test-before-complete.sh` to
-`.claude/hooks/` to use it.
+### Optional: run the tests automatically in Claude Code
+
+If you work on fundscan with Claude Code, `setup/` holds a sample hook that
+runs the test suite before any task that changed the code or a profile can
+be marked complete. An instruction such as "run the tests before you
+finish" can be skipped; a hook is code and runs every time. A hook runs
+shell commands on your computer, so you install it yourself, from the
+repository folder:
+
+```bash
+mkdir -p .claude/hooks
+cp setup/test-before-complete.sh .claude/hooks/
+cp setup/settings.json .claude/
+chmod +x .claude/hooks/test-before-complete.sh
+```
+
+If you already have a `.claude/settings.json`, copy the `TaskCompleted`
+block from `setup/settings.json` into it instead of replacing the file.
+Check the hook with this command, which should end in `0 failed`:
+
+```bash
+FUNDSCAN_ALWAYS_TEST=1 .claude/hooks/test-before-complete.sh < /dev/null && echo "PASS"
+```
+
+When a task completes, the hook checks whether any `.py` file under
+`fundscan/` or `.yaml` file under `profiles/` has changed since it was
+installed. If so, it runs the tests: a pass lets the task complete and a
+failure blocks it. If nothing changed it does nothing. Set
+`FUNDSCAN_ALWAYS_TEST=1` to run the tests every time.
 
 ## What the data can and cannot show
 
@@ -208,6 +293,79 @@ task can be marked complete. Copy `setup/settings.json` to
 - **Rankings depend on the weights in your profile.** Change the weights
   and the order changes.
 - **One or two grants is not a pattern.**
+
+## Design notes
+
+Why fundscan is built the way it is, for anyone who adapts it or changes
+the code.
+
+**Download and analysis are separate steps.** `irs.py fetch` needs the
+internet and fills `cache/`. `scan.py` reads only the cache, so the
+analysis gives the same answer every time and can be repeated freely. The
+download can run on one machine and the analysis on another.
+
+**The profile is the whole interface.** If a new question seems to need a
+code change, extend the profile format instead of adding a special case.
+
+**`match_on` separates the recipient from the purpose.** "Gave to a
+church" and "gave to a church for publishing" are different findings.
+
+**Keyword matches are candidates.** On the first project, nine grants
+appeared to match a search for faith-based scholarly work, and one was
+real. A children's research hospital matched on "saint" and "research", a
+museum on "library", a recording studio on "church", and tuition aid on
+"scholarships". That is why every signal has an `exclude` list, and why
+every reported hit carries the words that matched and the full grant
+purpose. A search that finds almost nothing is also a finding: it can mean
+you are asking funders to do something they have not recently done.
+
+**The approval gate is code.** A half-specified question produces a
+confident, well-formatted, wrong answer. The scan writes nothing until a
+person sets `approved: true`. Approval is the researcher's signature on
+the question, so an assistant or a script should never set it. Tightening
+an exclude list does not need new approval. Changing the question does.
+
+**Tests must be able to fail.** Deliberate bugs were introduced to see
+whether the tests caught them. Two tests passed against broken code: one
+never exercised the exclusion logic it was meant to guard, and nothing
+tested negative amounts (returned grants), which inflate totals if the
+minus sign is dropped. When you add a feature, write the test, then break
+the code on purpose and confirm the test fails.
+
+**Run the fetch step again after changing which foundations are scanned.**
+The filing index is cached under a key made from the set of foundations it
+was built for. Change the states, the asset range or the candidates file
+and the scan will find no index until the fetch step rebuilds it.
+
+**Paid and approved grants are separate groups in the filing.** They are
+matched by exact name, because loose matching counts pledges as payments
+and inflates every total without an error.
+
+**Foundation lists come from the IRS Business Master File,** one CSV per
+state, keeping organizations the IRS classifies as private foundations or
+requires to file a 990-PF. The list changes: a foundation present in one
+download can be absent from the next. If results shrink after a refresh,
+compare the foundation counts in `run_summary.json` between runs, and use
+a `candidates_file` to pin specific foundations by EIN.
+
+**The asset range is applied to the IRS list's asset figure,** which can
+differ from the figure in the foundation's own filing. A floor set too
+high drops small family foundations that write small grants.
+
+**About half the filings begin with a byte-order mark.** They are read
+correctly; an early version rejected them as "not XML" and lost the most
+recent years.
+
+**Saved IRS lists are refreshed once they are a year old,** or at once
+with `fetch --refresh`. Filings never change and are never downloaded
+twice. A failed refresh keeps the saved copy.
+
+**A one-year spike may be an anniversary or a campaign.** Check how grants
+are spread across years before calling anything a trend.
+
+**Community foundations can still appear as recipients.** Large transfers
+into one are worth noticing: it may be how money for a cause travels in
+your city.
 
 ## Where the data comes from
 
@@ -229,5 +387,10 @@ fundscan/scan.py        signals, categories, ranking, reports
 fundscan/verify.py      the test suite
 profiles/TEMPLATE.yaml  the blank profile, with notes on every field
 profiles/sample.yaml    a filled-in example
-setup/                  optional Claude Code test hook
+intake/                 the intake form and its profile generator
+setup/                  sample Claude Code test hook
 ```
+
+## License
+
+MIT. See `LICENSE`.
