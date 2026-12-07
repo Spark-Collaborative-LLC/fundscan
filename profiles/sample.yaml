@@ -2,9 +2,9 @@
 #
 # A made-up question for a made-up organization, to show what a filled-in
 # profile looks like. Copy it under a new name, change every section to
-# fit your own question, and read the preflight before approving it:
+# fit your own question, then read the preflight and approve it:
 #
-#     python3 -m fundscan.scan --dry-run profiles/your-profile.yaml
+#     python3 -m fundscan.approve profiles/your-profile.yaml
 #
 # profiles/TEMPLATE.yaml explains every field in full.
 

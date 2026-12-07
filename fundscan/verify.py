@@ -32,9 +32,9 @@ import sys
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from fundscan import irs, scan, profile as profile_mod
+    from fundscan import irs, scan, approve, profile as profile_mod
 else:
-    from . import irs, scan, profile as profile_mod
+    from . import irs, scan, approve, profile as profile_mod
 
 
 # ==========================================================================
@@ -765,6 +765,176 @@ def test_approval_gate():
           "APPROVED by C" in pf_ok)
 
 
+def test_command_line_approval():
+    """`python3 -m fundscan.approve` must record a person's sign-off, and
+    must do nothing at all in every other case.
+
+    The gate is only worth having if it cannot be opened by accident or by
+    a script. So: no terminal, no approval; anything but "yes", no
+    approval; no name, no approval -- and in each of those the file on
+    disk must be byte-for-byte what it was.
+    """
+    import tempfile
+    import yaml
+
+    original = (
+        "# A researcher's note that must survive approval.\n"
+        "sign_off:\n"
+        "  approved: false          # set to true only after the preflight\n"
+        "  approved_by: \"\"\n"
+        "  approved_date: \"\"\n"
+        "\n"
+        "profile_name: \"approve-test\"\n"
+        "research_question: \"q\"   # inline note\n"
+        "geography:\n"
+        "  funder_states: [\"OK\"]\n"
+        "funders:\n"
+        "  assets_min: 1000000\n"
+        "  assets_max: 100000000\n"
+        "  filing_years: [2021]\n"
+        "signals:\n"
+        "  - name: \"FAITH\"\n"
+        "    match_on: \"recipient\"\n"
+        "    include: [\"church\"]   # approved: false -- a decoy in a comment\n"
+        "    exclude: []\n"
+        "    note: \"n\"\n"
+        "categories:\n"
+        "  - name: \"C\"\n"
+        "    requires: [\"FAITH\"]\n"
+        "    description: \"d\"\n"
+    )
+    stamp = "2026-12-07 15:31 CST"
+
+    def fresh(text=original):
+        fd, path = tempfile.mkstemp(suffix=".yaml")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+        return path
+
+    def read(path):
+        with open(path, "r", encoding="utf-8", newline="") as fh:
+            return fh.read()
+
+    def session(path, answers, is_terminal=True):
+        """Run the prompt with scripted keystrokes. Returns (code, output)."""
+        answers = list(answers)
+        said = []
+
+        def ask(prompt):
+            said.append(prompt)
+            if not answers:
+                raise EOFError
+            return answers.pop(0)
+
+        code = approve.interactive(
+            path, ask=ask, say=lambda *a: said.append(" ".join(map(str, a))),
+            is_terminal=is_terminal,
+            now=__import__("datetime").datetime(
+                2026, 12, 7, 15, 31,
+                tzinfo=__import__("datetime").timezone(
+                    __import__("datetime").timedelta(hours=-6), "CST")))
+        return code, "\n".join(said)
+
+    # ---- the cases that must change nothing --------------------------
+    for label, answers, tty in (
+            ("no terminal", ["yes", "Carlos Moreno"], False),
+            ("answer 'no'", ["no"], True),
+            ("answer blank", [""], True),
+            ("answer 'true'", ["true", "Carlos Moreno"], True),
+            ("yes, then a blank name", ["yes", "   "], True),
+            ("yes, then input ends", ["yes"], True),
+            ("input ends at once", [], True)):
+        path = fresh()
+        code, out = session(path, answers, tty)
+        eq("approve: %s -- exit code says not approved" % label, code, 1)
+        check("approve: %s -- file is untouched" % label,
+              read(path) == original)
+        check("approve: %s -- the preflight was still shown" % label,
+              "THE QUESTION BEING ASKED" in out)
+        os.remove(path)
+
+    # ---- the one case that approves ----------------------------------
+    path = fresh()
+    code, out = session(path, ["  YES ", "  Carlos   Moreno "])
+    eq("approve: yes + name -- exit code says approved", code, 0)
+    prof = profile_mod.load(path)
+    check("approve: yes + name opens the gate", profile_mod.is_approved(prof))
+    eq("approve: the name is recorded, tidied",
+       prof["sign_off"]["approved_by"], "Carlos Moreno")
+    eq("approve: the time shown is the time recorded",
+       prof["sign_off"]["approved_date"], stamp)
+    check("approve: the time was shown before the name was asked for",
+          out.find("Approval time: " + stamp) != -1
+          and out.find("Approval time: " + stamp) < out.find("Your name"))
+    check("approve: the result is reported back",
+          "APPROVED by Carlos Moreno on " + stamp in out)
+    after = read(path)
+    check("approve: the researcher's comments survive",
+          "# A researcher's note that must survive approval." in after
+          and "# inline note" in after)
+    check("approve: a decoy 'approved: false' outside sign_off is untouched",
+          "# approved: false -- a decoy in a comment" in after)
+    changed = [(a, b) for a, b in zip(original.split("\n"), after.split("\n"))
+               if a != b]
+    eq("approve: exactly the three sign_off lines changed, nothing else",
+       (len(changed), len(after.split("\n"))),
+       (3, len(original.split("\n"))))
+
+    # Approving twice asks nothing the second time.
+    code, out = session(path, [])
+    eq("approve: an approved profile is reported, not re-asked", code, 0)
+    check("approve: second run shows who approved it",
+          "APPROVED by Carlos Moreno" in out and "Your name" not in out)
+    os.remove(path)
+
+    # ---- awkward names and awkward files -----------------------------
+    for name in ('Dr. "Jay" O\'Neal', "José Núñez: director #1", "x: {y}"):
+        path = fresh()
+        approve.approve_file(path, name, stamp)
+        eq("approve: name %r is stored exactly" % name,
+           profile_mod.load(path)["sign_off"]["approved_by"], name)
+        os.remove(path)
+
+    no_block = original.split("\n", 5)[5]          # sign_off block removed
+    path = fresh("# header\n" + no_block)
+    approve.approve_file(path, "C", stamp)
+    check("approve: a profile with no sign_off block gets one",
+          profile_mod.is_approved(profile_mod.load(path))
+          and read(path).startswith("# header\n"))
+    os.remove(path)
+
+    partial = original.replace('  approved_by: ""\n  approved_date: ""\n', "")
+    path = fresh(partial)
+    approve.approve_file(path, "C", stamp)
+    so = profile_mod.load(path)["sign_off"]
+    eq("approve: missing sign_off fields are added",
+       (so.get("approved"), so.get("approved_by"), so.get("approved_date")),
+       (True, "C", stamp))
+    os.remove(path)
+
+    crlf = original.replace("\n", "\r\n")
+    path = fresh(crlf)
+    approve.approve_file(path, "C", stamp)
+    check("approve: Windows line endings are kept",
+          read(path).count("\r\n") == crlf.count("\r\n")
+          and "\n" not in read(path).replace("\r\n", ""))
+    os.remove(path)
+
+    path = fresh()
+    try:
+        approve.approve_file(path, "  ", stamp)
+        refused = False
+    except profile_mod.ProfileError:
+        refused = True
+    check("approve: approve_file itself refuses an empty name",
+          refused and read(path) == original)
+    os.remove(path)
+
+    check("approve: the timestamp carries date, time and zone",
+          bool(__import__("re").match(
+              r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}( \S+)?$", approve.timestamp())))
+
+
 def test_regression_against_known_run(outroot="out"):
     """Compare the jpp-tulsa run against results verified by hand.
 
@@ -833,7 +1003,8 @@ def main():
                test_signals_and_false_positives, test_categories,
                test_money_and_locality, test_profile_validation,
                test_bmf_discovery, test_refresh_stale_data,
-               test_approval_gate, test_regression_against_known_run):
+               test_approval_gate, test_command_line_approval,
+               test_regression_against_known_run):
         try:
             fn()
         except Exception as e:

@@ -777,9 +777,9 @@ var FS = (function () {
       if (line) L.push("#    " + line);
     }
     L.push("#");
-    L.push("#  Review every signal below, then run the preflight:");
-    L.push("#      python3 -m fundscan.scan --dry-run profiles/" + p.profile_name + ".yaml");
-    L.push("#  The scan will not run until sign_off.approved is true.");
+    L.push("#  Review every signal below, then read the preflight and approve:");
+    L.push("#      python3 -m fundscan.approve profiles/" + p.profile_name + ".yaml");
+    L.push("#  The scan will not run until the profile is approved.");
     L.push("# =====================================================================");
     L.push("");
     L.push("sign_off:");

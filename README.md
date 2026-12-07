@@ -61,9 +61,10 @@ fundscan reads three public sources:
    foundation asset range, tax years, keyword signals with include and
    exclude lists, the categories that count as findings, and ranking
    weights. A new question means a new profile, never a code change.
-2. **Approval gate.** The scan requires you to set
-   `approved: true` in the profile. A dry run first prints the question
-   back in plain English so you can check it.
+2. **Approval gate.** The scan refuses to run until a person approves
+   the profile. `python3 -m fundscan.approve` prints the question back in
+   plain English, asks whether to approve it, and records the approver's
+   name and the time.
 3. **Fetch** (`irs.py`, needs internet). It lists every private foundation
    in the chosen states from the IRS Business Master File, finds their
    filings in the IRS index, and downloads each Form 990-PF as XML from the
@@ -87,7 +88,7 @@ fundscan reads three public sources:
 - An internet connection for the download step
 
 ```bash
-git clone https://github.com/chimchim237/fundscan.git
+git clone https://github.com/Spark-Collaborative-LLC/fundscan.git
 cd fundscan
 python3 -m pip install -r requirements.txt
 ```
@@ -126,7 +127,7 @@ questions stay on your machine.
 
 | Section | What it sets |
 |---|---|
-| `sign_off` | The approval gate. The scan refuses to run until `approved: true`. |
+| `sign_off` | The approval gate. The scan refuses to run until `approved: true`. Set it with `python3 -m fundscan.approve`. |
 | `profile_name`, `research_question` | A short label (names the output folder) and the question in one sentence. |
 | `applicant` | Who is asking, and the range of grant size you would request. |
 | `geography` | `funder_states`: where the foundations are based. `recipient_cities`: which recipients count as local. The two are independent. |
@@ -189,18 +190,37 @@ Run every command from the repository folder.
 python3 -m fundscan.profile profiles/my-question.yaml
 ```
 
-**2. Read the preflight.** It prints, in plain English and without touching
-any data, what will be searched, what each signal matches, and what the
-data cannot show.
+**2. Read the preflight and approve.**
+
+```bash
+python3 -m fundscan.approve profiles/my-question.yaml
+```
+
+This prints the preflight: in plain English and without touching any data,
+what will be searched, what each signal matches, and what the data cannot
+show. Then it asks whether to approve the profile.
+
+- Answer `yes` and it shows the time and asks for your name. Both are
+  written to the profile's `sign_off` block, for example
+  `approved_by: "Ada Reyes"` and `approved_date: "2026-12-07 15:31 CST"`.
+  Nothing else in the file changes, comments included.
+- Any other answer, or a blank name, leaves the profile unapproved and the
+  file untouched.
+- A profile that is already approved shows who approved it and when, and
+  asks nothing.
+
+The question is asked only when a person is typing at a terminal. Run from
+a script or by an AI assistant, the command prints the preflight and
+approves nothing. You can also approve by hand, by setting
+`approved: true` under `sign_off` in the profile.
+
+To read the preflight without being asked anything:
 
 ```bash
 python3 -m fundscan.scan --dry-run profiles/my-question.yaml
 ```
 
-**3. Approve.** When the preflight describes the question you meant, set
-`approved: true` under `sign_off` in your profile.
-
-**4. Download the filings.** This step needs the internet. Everything is
+**3. Download the filings.** This step needs the internet. Everything is
 saved in `cache/`, so an interrupted run picks up where it stopped and a
 filing is never downloaded twice.
 
@@ -211,14 +231,14 @@ python3 -m fundscan.irs fetch profiles/my-question.yaml
 Add `--refresh` to re-check the IRS lists for new foundations and filings.
 Without it, saved lists are re-checked once they are a year old.
 
-**5. Scan.** This step works offline and takes the same input to the same
+**4. Scan.** This step works offline and takes the same input to the same
 output every time, so you can adjust a profile and run it again freely.
 
 ```bash
 python3 -m fundscan.scan profiles/my-question.yaml
 ```
 
-**6. Read the results** in `out/<profile_name>/`:
+**5. Read the results** in `out/<profile_name>/`:
 
 | File | Contents |
 |---|---|
@@ -231,13 +251,14 @@ python3 -m fundscan.scan profiles/my-question.yaml
 | `data_quality.csv` | One row per filing: whether its grants add up to its own declared total. |
 | `run_summary.json` | The counts for the run. |
 
-**7. Read `category_hits.csv` before trusting the ranking.** Keyword
+**6. Read `category_hits.csv` before trusting the ranking.** Keyword
 matches are candidates. A search for faith-based publishing once matched a
 children's hospital on the words "saint" and "research". Add false matches
 to the signal's `exclude` list and scan again.
 
 If you change the question itself (geography, asset range, what a signal
-means), read the preflight again before running.
+means), read the preflight again before running. Editing an approved
+profile does not clear its approval.
 
 ## Test
 
@@ -322,8 +343,10 @@ you are asking funders to do something they have not recently done.
 
 **The approval gate is code.** A half-specified question produces a
 confident, well-formatted, wrong answer. The scan writes nothing until a
-person sets `approved: true`. Approval is the researcher's signature on
-the question, so an assistant or a script should never set it. Tightening
+person approves the profile. Approval is the researcher's signature on
+the question, so an assistant or a script should never give it: the
+approve command asks only when a person is typing at a terminal, and it
+records that person's name and the time. Tightening
 an exclude list does not need new approval. Changing the question does.
 
 **Tests must be able to fail.** Deliberate bugs were introduced to see
@@ -383,6 +406,7 @@ your city.
 
 ```
 fundscan/profile.py     load and validate a profile; preflight; approval check
+fundscan/approve.py     show the preflight, ask a person to approve, record it
 fundscan/irs.py         download filings and parse the 990-PF XML
 fundscan/scan.py        signals, categories, ranking, reports
 fundscan/verify.py      the test suite

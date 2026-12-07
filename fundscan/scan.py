@@ -184,9 +184,9 @@ def run(profile_path, cache_dir="cache", outroot="out", force=False):
             profile_mod.preflight(prof)
             + "\n\nThis profile has not been approved, so nothing was run.\n"
               "Read the preflight above with whoever is asking the question.\n"
-              "When it describes what they actually meant, set\n"
-              "  sign_off:\n    approved: true\n"
-              "in %s and run again." % prof["_path"])
+              "When it describes what they actually meant, approve it in\n"
+              "Terminal and run again:\n"
+              "    python3 -m fundscan.approve %s" % profile_path)
 
     signals = prof["_signals"]
     cats = prof["_categories"]

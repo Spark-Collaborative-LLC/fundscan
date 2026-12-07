@@ -445,13 +445,11 @@ def preflight(p):
     else:
         add("NOT YET APPROVED -- the scan will refuse to run.")
         add("")
-        add("If the above describes the question you meant to ask, open")
-        add("  %s" % p.get("_path", "the profile"))
-        add("and set:")
-        add("    sign_off:")
-        add("      approved: true")
-        add('      approved_by: "your name"')
-        add('      approved_date: "%s"' % datetime.date.today().isoformat())
+        add("If the above describes the question you meant to ask, approve")
+        add("it from Terminal. You will be asked to confirm and give your name:")
+        add("    python3 -m fundscan.approve %s"
+            % os.path.relpath(p["_path"]) if p.get("_path")
+            else "    python3 -m fundscan.approve profiles/<name>.yaml")
     add("=" * 70)
     return "\n".join(L)
 

@@ -24,10 +24,17 @@
 #
 #  which prints exactly what will be searched and what will be ignored,
 #  in plain English, without touching any data. When it says what you
-#  meant, set approved: true and run it for real.
+#  meant, approve it:
+#
+#      python3 -m fundscan.approve profiles/<this-file>.yaml
+#
+#  That shows the same preflight, asks you to confirm, and fills in the
+#  three lines below with your name and the time. Then run it for real.
 #
 #  If you ask Claude to run a scan on an unapproved profile, the script
 #  refuses and tells Claude to walk you through the preflight first.
+#  Claude cannot approve for you: the approve command asks only when a
+#  person is typing at a terminal.
 
 sign_off:
   approved: false
